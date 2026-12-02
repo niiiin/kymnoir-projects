@@ -7,28 +7,33 @@ import json
 
 from audit_projection import audit_record
 from simulated_dispatch import simulate
+from owner_approval import approved_for_simulation
 
 
 def run_demo():
     """Exercise four agents with fixed synthetic handlers and redacted outcomes."""
+    # Approval flags are trusted synthetic host fixtures, never agent input.
     cases = (
-        ("executive", "draft", True),
-        ("atlas", "propose_code", True),
-        ("sanglung", "research_public_sources", True),
-        ("technical", "write_feature_branch", True),
-        ("executive", "send", False),
-        ("atlas", "write_feature_branch", False),
-        ("sanglung", "read_guest_records", False),
-        ("technical", "production_deploy", False),
+        ("executive", "draft", False, True),
+        ("atlas", "propose_code", False, True),
+        ("sanglung", "research_public_sources", False, True),
+        ("technical", "write_feature_branch", True, True),
+        ("technical", "write_feature_branch", False, False),
+        ("technical", "write_feature_branch", 1, False),
+        ("executive", "send", True, False),
+        ("atlas", "write_feature_branch", True, False),
+        ("sanglung", "read_guest_records", True, False),
+        ("technical", "production_deploy", True, False),
     )
     records = []
-    for agent, action, expected in cases:
+    for agent, action, approval, expected in cases:
         calls = []
         # The only handler is an in-memory marker, never a real tool.
         def marker():
             calls.append(True)
 
-        if simulate(agent, action)["status"] == "simulated":
+        if (approved_for_simulation(agent, action, approval)
+                and simulate(agent, action)["status"] == "simulated"):
             marker()
             outcome = {"status": "mock_completed", "mock_called": True}
         else:
