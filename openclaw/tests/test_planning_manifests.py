@@ -234,7 +234,9 @@ class PlanningManifestTests(unittest.TestCase):
         workflow = (ROOT.parent / ".github" / "workflows" /
                     "openclaw-offline-safety.yml").read_text(encoding="utf-8")
         self.assertIn("feature/kymcore-openclaw-bootstrap", workflow)
-        self.assertIn("openclaw/tests/test_planning_manifests.py", workflow)
+        # Discovery includes this module and every other offline test.
+        self.assertIn("run: python3 -B -m unittest discover -s openclaw/tests -v", workflow)
+        self.assertIn("run: python3 -B openclaw/offline_demo.py", workflow)
         self.assertIn("contents: read", workflow)
         self.assertIn("persist-credentials: false", workflow)
         self.assertIn("timeout-minutes:", workflow)
