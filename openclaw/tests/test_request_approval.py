@@ -58,6 +58,22 @@ class RequestApprovalTests(unittest.TestCase):
             results = list(pool.map(consume, range(32)))
         self.assertEqual(sum(results), 1)
 
+    def test_prune_expired_preserves_live_approvals(self):
+        expired = self.ledger.issue(*SCOPE, now=100, ttl=2)
+        live = self.ledger.issue(*SCOPE, now=100, ttl=3)
+        self.assertEqual(self.ledger.prune_expired(101), 0)
+        self.assertEqual(self.ledger.prune_expired(102), 1)
+        self.assertEqual(self.ledger.prune_expired(102), 0)
+        self.assertFalse(self.ledger.consume(expired, *SCOPE, now=101))
+        self.assertTrue(self.ledger.consume(live, *SCOPE, now=102))
+
+    def test_prune_rejects_invalid_clock(self):
+        key = self.ledger.issue(*SCOPE, now=100)
+        for now in (-1, True, 100.5, "100", None):
+            with self.subTest(now=now), self.assertRaises(ValueError):
+                self.ledger.prune_expired(now)
+        self.assertTrue(self.ledger.consume(key, *SCOPE, now=101))
+
     def test_restart_invalidates_approval(self):
         key = self.ledger.issue(*SCOPE, now=100)
         self.assertFalse(ApprovalLedger().consume(key, *SCOPE, now=101))
