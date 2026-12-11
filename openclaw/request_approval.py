@@ -28,6 +28,17 @@ class ApprovalLedger:
             self._records[key] = (agent, action, target, digest, now, now + ttl)
             return key
 
+    def prune_expired(self, now):
+        """Host-only cleanup using the same monotonic clock as issuance."""
+        if type(now) is not int or now < 0:
+            raise ValueError("Invalid cleanup time")
+        with self._lock:
+            expired = [key for key, record in self._records.items()
+                       if now >= record[5]]
+            for key in expired:
+                del self._records[key]
+            return len(expired)
+
     @staticmethod
     def _valid(agent, action, target, digest, now):
         return (permits(agent, action) and action == "write_feature_branch"
