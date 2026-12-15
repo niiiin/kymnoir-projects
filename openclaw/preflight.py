@@ -1,0 +1,79 @@
+"""Read-only KYM CORE host preflight checks.
+
+This utility performs local inspection only. It never installs, writes, starts,
+restarts, contacts a network service, or prints environment variable values.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def check_python() -> tuple[str, str]:
+    return ("PASS", f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")
+
+
+def check_environment(names: tuple[str, ...], environ=None) -> tuple[str, str]:
+    env = os.environ if environ is None else environ
+    missing = [name for name in names if not env.get(name)]
+    if missing:
+        return ("WARN", "Missing required variable names: " + ", ".join(missing))
+    return ("PASS", "Required variable names are present; values were not inspected or displayed")
+
+
+def check_runtime_directory(path: str | Path) -> tuple[str, str]:
+    candidate = Path(path).expanduser()
+    if not candidate.exists():
+        return ("WARN", f"Runtime directory does not exist: {candidate}")
+    if not candidate.is_dir():
+        return ("FAIL", f"Runtime path is not a directory: {candidate}")
+    if not os.access(candidate, os.R_OK | os.X_OK):
+        return ("FAIL", f"Runtime directory is not readable/searchable: {candidate}")
+    return ("PASS", f"Runtime directory exists and is readable: {candidate}")
+
+
+def check_git_branch(path: str | Path) -> tuple[str, str]:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(path), "branch", "--show-current"],
+            check=True, capture_output=True, text=True, timeout=3,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ("WARN", "Git branch could not be determined")
+    branch = result.stdout.strip()
+    if not branch:
+        return ("WARN", "Repository is in detached-HEAD state or has no current branch")
+    if branch in {"main", "master"}:
+        return ("WARN", f"Current branch is protected: {branch}; no changes were made")
+    return ("PASS", f"Current branch: {branch}")
+
+
+def run_checks(runtime_dir: str | Path, required_env: tuple[str, ...] = ()) -> list[tuple[str, str]]:
+    """Return read-only checks; environment values are never returned."""
+    return [
+        check_python(),
+        check_environment(required_env),
+        check_runtime_directory(runtime_dir),
+        check_git_branch(runtime_dir),
+    ]
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime-dir", default=".", help="Existing directory to inspect")
+    parser.add_argument(
+        "--require-env", action="append", default=[],
+        metavar="NAME", help="Check that an environment variable is set (value never shown)",
+    )
+    args = parser.parse_args(argv)
+    results = run_checks(args.runtime_dir, tuple(args.require_env))
+    for status, message in results:
+        print(f"{status}: {message}")
+    return 1 if any(status == "FAIL" for status, _ in results) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
