@@ -5,7 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# unittest discovery places openclaw/tests on sys.path; add its parent so the
+# sibling preflight module can be imported consistently in CI and locally.
+OPENCLAW_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(OPENCLAW_DIR))
 from preflight import check_environment, check_runtime_directory, check_git_branch, run_checks
 
 
