@@ -36,6 +36,7 @@ def check_runtime_directory(path: str | Path) -> tuple[str, str]:
 
 
 def check_git_branch(path: str | Path) -> tuple[str, str]:
+    """Inspect a development checkout only; never infer it from runtime_dir."""
     try:
         result = subprocess.run(
             ["git", "-C", str(path), "branch", "--show-current"],
@@ -51,25 +52,38 @@ def check_git_branch(path: str | Path) -> tuple[str, str]:
     return ("PASS", f"Current branch: {branch}")
 
 
-def run_checks(runtime_dir: str | Path, required_env: tuple[str, ...] = ()) -> list[tuple[str, str]]:
-    """Return read-only checks; environment values are never returned."""
-    return [
+def run_checks(
+    runtime_dir: str | Path,
+    required_env: tuple[str, ...] = (),
+    repo_dir: str | Path | None = None,
+) -> list[tuple[str, str]]:
+    """Inspect runtime separately from an optional development checkout.
+
+    Git branch status is omitted unless repo_dir is explicitly supplied. This
+    avoids treating a runtime directory as a Git checkout or probing production.
+    """
+    results = [
         check_python(),
         check_environment(required_env),
         check_runtime_directory(runtime_dir),
-        check_git_branch(runtime_dir),
     ]
+    if repo_dir is not None:
+        results.append(check_git_branch(repo_dir))
+    return results
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime-dir", default=".", help="Existing directory to inspect")
+    parser.add_argument("--runtime-dir", default=".", help="Existing runtime directory to inspect")
+    parser.add_argument(
+        "--repo-dir", help="Optional development checkout to inspect; never defaults to runtime-dir"
+    )
     parser.add_argument(
         "--require-env", action="append", default=[],
         metavar="NAME", help="Check that an environment variable is set (value never shown)",
     )
     args = parser.parse_args(argv)
-    results = run_checks(args.runtime_dir, tuple(args.require_env))
+    results = run_checks(args.runtime_dir, tuple(args.require_env), args.repo_dir)
     for status, message in results:
         print(f"{status}: {message}")
     return 1 if any(status == "FAIL" for status, _ in results) else 0
