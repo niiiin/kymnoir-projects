@@ -4,11 +4,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-# unittest discovery places openclaw/tests on sys.path; add its parent so the
-# sibling preflight module can be imported consistently in CI and locally.
 OPENCLAW_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(OPENCLAW_DIR))
+import preflight
 from preflight import check_environment, check_runtime_directory, check_git_branch, run_checks
 
 
@@ -46,11 +46,20 @@ class PreflightTests(unittest.TestCase):
             self.assertIn(status, {"WARN", "FAIL"})
             self.assertEqual(set(os.listdir(directory)), before)
 
-    def test_run_checks_returns_status_and_messages_only(self):
-        with tempfile.TemporaryDirectory() as directory:
-            results = run_checks(directory, ("OPTIONAL_TEST_SETTING",))
+    def test_run_checks_does_not_assume_runtime_is_git_checkout(self):
+        with tempfile.TemporaryDirectory() as runtime:
+            with patch("preflight.check_git_branch") as branch_check:
+                results = run_checks(runtime)
+        self.assertEqual(len(results), 3)
+        branch_check.assert_not_called()
+
+    def test_explicit_repository_path_is_used_for_branch_probe(self):
+        with tempfile.TemporaryDirectory() as runtime, tempfile.TemporaryDirectory() as checkout:
+            with patch("preflight.check_git_branch", return_value=("PASS", "feature branch")) as branch_check:
+                results = run_checks(runtime, repo_dir=checkout)
         self.assertEqual(len(results), 4)
-        self.assertTrue(all(status in {"PASS", "WARN", "FAIL"} for status, _ in results))
+        branch_check.assert_called_once_with(checkout)
+        self.assertEqual(results[-1], ("PASS", "feature branch"))
 
 
 if __name__ == "__main__":
