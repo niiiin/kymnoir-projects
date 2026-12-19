@@ -74,6 +74,18 @@ class RequestApprovalTests(unittest.TestCase):
                 self.ledger.prune_expired(now)
         self.assertTrue(self.ledger.consume(key, *SCOPE, now=101))
 
+    def test_consume_rejects_invalid_clock_without_consuming_valid_approval(self):
+        key = self.ledger.issue(*SCOPE, now=100)
+        for now in (-1, True, 100.5, "101", None):
+            with self.subTest(now=now):
+                self.assertFalse(self.ledger.consume(key, *SCOPE, now=now))
+        self.assertTrue(self.ledger.consume(key, *SCOPE, now=101))
+
+    def test_consume_rejects_malformed_approval_keys(self):
+        for key in (None, 1, "", "not-a-real-key"):
+            with self.subTest(key=key):
+                self.assertFalse(self.ledger.consume(key, *SCOPE, now=101))
+
     def test_restart_invalidates_approval(self):
         key = self.ledger.issue(*SCOPE, now=100)
         self.assertFalse(ApprovalLedger().consume(key, *SCOPE, now=101))
