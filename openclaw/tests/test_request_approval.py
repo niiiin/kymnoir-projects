@@ -86,6 +86,16 @@ class RequestApprovalTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertFalse(self.ledger.consume(key, *SCOPE, now=101))
 
+
+    def test_malformed_keys_do_not_consume_valid_approval(self):
+        key = self.ledger.issue(*SCOPE, now=100)
+        for malformed in (None, 1, "", "not-a-real-key"):
+            with self.subTest(key=malformed):
+                self.assertFalse(
+                    self.ledger.consume(malformed, *SCOPE, now=101)
+                )
+        self.assertTrue(self.ledger.consume(key, *SCOPE, now=101))
+
     def test_restart_invalidates_approval(self):
         key = self.ledger.issue(*SCOPE, now=100)
         self.assertFalse(ApprovalLedger().consume(key, *SCOPE, now=101))
