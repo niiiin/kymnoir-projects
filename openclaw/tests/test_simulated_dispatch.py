@@ -52,5 +52,52 @@ class DispatchTests(unittest.TestCase):
                                  {"status": "denied", "executed": False})
 
 
+    def test_expired_approval_is_denied_at_dispatch(self):
+        ledger = ApprovalLedger()
+        digest = "a" * 64
+        key = ledger.issue("technical", "write_feature_branch", TARGET, digest, now=100, ttl=1)
+        result = simulate(
+            "technical", "write_feature_branch", approval_ledger=ledger,
+            approval_key=key, target=TARGET, digest=digest, now=101,
+        )
+        self.assertEqual(result, {"status": "denied", "executed": False})
+
+    def test_target_substitution_is_denied_at_dispatch(self):
+        ledger = ApprovalLedger()
+        digest = "a" * 64
+        key = ledger.issue("technical", "write_feature_branch", TARGET, digest, now=100)
+        result = simulate(
+            "technical", "write_feature_branch", approval_ledger=ledger,
+            approval_key=key, target="niiiin/kymnoir-projects:main",
+            digest=digest, now=101,
+        )
+        self.assertEqual(result, {"status": "denied", "executed": False})
+
+    def test_invalid_clock_is_denied_without_consuming_valid_approval(self):
+        ledger = ApprovalLedger()
+        digest = "a" * 64
+        key = ledger.issue("technical", "write_feature_branch", TARGET, digest, now=100)
+        for invalid_now in (-1, True, 101.5, "101", None):
+            with self.subTest(now=invalid_now):
+                result = simulate(
+                    "technical", "write_feature_branch", approval_ledger=ledger,
+                    approval_key=key, target=TARGET, digest=digest, now=invalid_now,
+                )
+                self.assertEqual(result, {"status": "denied", "executed": False})
+        valid = simulate(
+            "technical", "write_feature_branch", approval_ledger=ledger,
+            approval_key=key, target=TARGET, digest=digest, now=101,
+        )
+        self.assertEqual(valid["status"], "simulated")
+        self.assertFalse(valid["executed"])
+
+    def test_untrusted_ledger_object_is_denied(self):
+        result = simulate(
+            "technical", "write_feature_branch", approval_ledger=object(),
+            approval_key="x", target=TARGET, digest="a" * 64, now=101,
+        )
+        self.assertEqual(result, {"status": "denied", "executed": False})
+
+
 if __name__ == "__main__":
     unittest.main()
