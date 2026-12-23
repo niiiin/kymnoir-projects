@@ -1,5 +1,11 @@
 name: KYM CORE OpenClaw offline checks
 on:
+  push:
+    branches:
+      - feature/kymcore-openclaw-bootstrap
+    paths:
+      - 'openclaw/**'
+      - '.github/workflows/kymcore-openclaw-checks.yml'
   pull_request:
     paths:
       - 'openclaw/**'
