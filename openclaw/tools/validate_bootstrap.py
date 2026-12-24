@@ -20,9 +20,9 @@ DANGEROUS_PATTERNS = {
     "private SSH key": r"-----BEGIN (?:OPENSSH|RSA|EC|DSA) PRIVATE KEY-----",
     "GitHub personal access token": r"gh[pousr]_[A-Za-z0-9_]{20,}",
     "OpenAI API key": r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}",
-    "hardcoded legacy Vultr IP": r"95\\.179\\.138\\.254",
-    "automatic install execution": r"(?:curl|wget)\\s+[^\\n]*\\|\\s*(?:ba)?sh",
-    "unreviewed installer execution": r"^\\s*bash\\s+/tmp/kymcore-openclaw-install\\.sh\\s*$",
+    "hardcoded legacy Vultr IP": r"95\.179\.138\.254",
+    "automatic install execution": r"(?:curl|wget)\s+[^\n]*\|\s*(?:ba)?sh",
+    "unreviewed installer execution": r"^\s*bash\s+/tmp/kymcore-openclaw-install\.sh\s*$",
 }
 # Documentation and tests may intentionally contain blocked examples. Scan
 # executable/configuration inputs, not test fixtures that assert the scanner.
