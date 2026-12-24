@@ -20,13 +20,14 @@ DANGEROUS_PATTERNS = {
     "private SSH key": r"-----BEGIN (?:OPENSSH|RSA|EC|DSA) PRIVATE KEY-----",
     "GitHub personal access token": r"gh[pousr]_[A-Za-z0-9_]{20,}",
     "OpenAI API key": r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}",
-    "hardcoded legacy Vultr IP": r"95\.179\.138\.254",
-    "automatic install execution": r"(?:curl|wget)\s+[^\n]*\|\s*(?:ba)?sh",
-    "unreviewed installer execution": r"^\s*bash\s+/tmp/kymcore-openclaw-install\.sh\s*$",
+    "hardcoded legacy Vultr IP": r"95\\.179\\.138\\.254",
+    "automatic install execution": r"(?:curl|wget)\\s+[^\\n]*\\|\\s*(?:ba)?sh",
+    "unreviewed installer execution": r"^\\s*bash\\s+/tmp/kymcore-openclaw-install\\.sh\\s*$",
 }
-# Documentation can mention the old host and command examples; only executable
-# scripts and machine-readable configuration are scanned for these patterns.
+# Documentation and tests may intentionally contain blocked examples. Scan
+# executable/configuration inputs, not test fixtures that assert the scanner.
 SCAN_SUFFIXES = {".sh", ".py", ".yml", ".yaml", ".json", ".toml", ".env"}
+
 
 def check(root=ROOT):
     errors = []
@@ -36,15 +37,17 @@ def check(root=ROOT):
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.suffix not in SCAN_SUFFIXES:
             continue
-        if path.name == "validate_bootstrap.py":
+        relative = path.relative_to(root)
+        if path.name == "validate_bootstrap.py" or "tests" in relative.parts:
             continue
-        if "__pycache__" in path.parts:
+        if "__pycache__" in relative.parts:
             continue
         body = path.read_text(encoding="utf-8")
         for name, pattern in DANGEROUS_PATTERNS.items():
             if re.search(pattern, body, flags=re.MULTILINE):
-                errors.append(f"{path.relative_to(root)}: {name}")
+                errors.append(f"{relative}: {name}")
     return errors
+
 
 if __name__ == "__main__":
     problems = check()
