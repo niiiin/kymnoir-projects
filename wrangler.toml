@@ -25,3 +25,8 @@ zone_name = "kymnoir.com"
 [[routes]]
 pattern = "kymnoir.com/pumpkin/"
 zone_name = "kymnoir.com"
+
+# Benet Olive Oil company website
+[[routes]]
+pattern = "kymnoir.com/olive-oil"
+zone_name = "kymnoir.com"
