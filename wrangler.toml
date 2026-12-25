@@ -3,6 +3,15 @@ main = "src/router.js"
 compatibility_date = "2026-10-13"
 workers_dev = true
 
+# Route the bare domain and all public paths through the existing site Worker.
+[[routes]]
+pattern = "kymnoir.com"
+zone_name = "kymnoir.com"
+
+[[routes]]
+pattern = "kymnoir.com/*"
+zone_name = "kymnoir.com"
+
 # Keep the existing project pages routed to this Worker.
 [[routes]]
 pattern = "kymnoir.com/projects"
