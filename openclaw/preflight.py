@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -33,6 +34,25 @@ def check_runtime_directory(path: str | Path) -> tuple[str, str]:
     if not os.access(candidate, os.R_OK | os.X_OK):
         return ("FAIL", f"Runtime directory is not readable/searchable: {candidate}")
     return ("PASS", f"Runtime directory exists and is readable: {candidate}")
+
+
+def check_runtime_permissions(path: str | Path) -> tuple[str, str]:
+    """Check ownership and write exposure without changing filesystem state."""
+    candidate = Path(path).expanduser()
+    try:
+        metadata = candidate.stat()
+        mode = stat.S_IMODE(metadata.st_mode)
+        current_uid = os.geteuid()
+    except (OSError, AttributeError):
+        return ("WARN", "Runtime ownership and permissions could not be verified")
+
+    if mode & 0o022:
+        return ("FAIL", f"Runtime directory is group- or world-writable (mode {mode:04o})")
+    if current_uid == 0:
+        return ("WARN", "Preflight is running as root; use a dedicated non-root runtime identity")
+    if metadata.st_uid != current_uid:
+        return ("WARN", "Runtime directory is not owned by the current runtime identity")
+    return ("PASS", f"Runtime ownership and permissions are restrictive (mode {mode:04o})")
 
 
 def check_git_branch(path: str | Path) -> tuple[str, str]:
@@ -66,6 +86,7 @@ def run_checks(
         check_python(),
         check_environment(required_env),
         check_runtime_directory(runtime_dir),
+        check_runtime_permissions(runtime_dir),
     ]
     if repo_dir is not None:
         results.append(check_git_branch(repo_dir))
