@@ -9,7 +9,10 @@ from unittest.mock import patch
 OPENCLAW_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(OPENCLAW_DIR))
 import preflight
-from preflight import check_environment, check_runtime_directory, check_git_branch, run_checks
+from preflight import (
+    check_environment, check_runtime_directory, check_runtime_permissions,
+    check_git_branch, run_checks,
+)
 
 
 class PreflightTests(unittest.TestCase):
@@ -39,6 +42,33 @@ class PreflightTests(unittest.TestCase):
         with tempfile.NamedTemporaryFile() as file:
             self.assertEqual(check_runtime_directory(file.name)[0], "FAIL")
 
+    def test_group_or_world_writable_runtime_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            os.chmod(directory, 0o777)
+            status, message = check_runtime_permissions(directory)
+            self.assertEqual(status, "FAIL")
+            self.assertIn("writable", message)
+
+    def test_root_runtime_identity_warns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("preflight.os.geteuid", return_value=0):
+                status, message = check_runtime_permissions(directory)
+            self.assertEqual(status, "WARN")
+            self.assertIn("root", message)
+
+    def test_runtime_owner_mismatch_warns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("preflight.os.geteuid", return_value=os.geteuid() + 1):
+                status, message = check_runtime_permissions(directory)
+            self.assertEqual(status, "WARN")
+            self.assertIn("not owned", message)
+
+    def test_runtime_security_check_does_not_change_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            before = Path(directory).stat().st_mode
+            check_runtime_permissions(directory)
+            self.assertEqual(Path(directory).stat().st_mode, before)
+
     def test_git_branch_check_does_not_modify_repository(self):
         with tempfile.TemporaryDirectory() as directory:
             before = set(os.listdir(directory))
@@ -50,14 +80,14 @@ class PreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as runtime:
             with patch("preflight.check_git_branch") as branch_check:
                 results = run_checks(runtime)
-        self.assertEqual(len(results), 3)
+        self.assertEqual(len(results), 4)
         branch_check.assert_not_called()
 
     def test_explicit_repository_path_is_used_for_branch_probe(self):
         with tempfile.TemporaryDirectory() as runtime, tempfile.TemporaryDirectory() as checkout:
             with patch("preflight.check_git_branch", return_value=("PASS", "feature branch")) as branch_check:
                 results = run_checks(runtime, repo_dir=checkout)
-        self.assertEqual(len(results), 4)
+        self.assertEqual(len(results), 5)
         branch_check.assert_called_once_with(checkout)
         self.assertEqual(results[-1], ("PASS", "feature branch"))
 
