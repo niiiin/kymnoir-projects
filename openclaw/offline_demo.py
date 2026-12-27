@@ -1,18 +1,17 @@
 """Deterministic offline demo; no real tools, credentials, or network.
 
 Run: python openclaw/offline_demo.py
-All identities and actions are fixed synthetic fixtures, not authenticated users.
+All identities, approval inputs, and handlers are fixed synthetic fixtures.
 """
 import json
 
 from audit_projection import audit_record
+from request_approval import ApprovalLedger, TARGET
 from simulated_dispatch import simulate
-from owner_approval import approved_for_simulation
 
 
 def run_demo():
-    """Exercise four agents with fixed synthetic handlers and redacted outcomes."""
-    # Approval flags are trusted synthetic host fixtures, never agent input.
+    """Exercise four agents with a host-owned approval ledger and mock handlers."""
     cases = (
         ("executive", "draft", False, True),
         ("atlas", "propose_code", False, True),
@@ -28,16 +27,32 @@ def run_demo():
     records = []
     for agent, action, approval, expected in cases:
         calls = []
-        # The only handler is an in-memory marker, never a real tool.
+
+        # Only this in-memory marker represents an executor. It has no side effects.
         def marker():
             calls.append(True)
 
-        if (approved_for_simulation(agent, action, approval)
-                and simulate(agent, action)["status"] == "simulated"):
+        kwargs = {}
+        if action == "write_feature_branch" and approval is True:
+            # Host-owned synthetic approval for this exact fixed proposal.
+            ledger = ApprovalLedger()
+            digest = "a" * 64
+            key = ledger.issue(agent, action, TARGET, digest, now=100)
+            kwargs = {
+                "approval_ledger": ledger,
+                "approval_key": key,
+                "target": TARGET,
+                "digest": digest,
+                "now": 101,
+            }
+
+        decision = simulate(agent, action, **kwargs)
+        if decision["status"] == "simulated":
             marker()
             outcome = {"status": "mock_completed", "mock_called": True}
         else:
             outcome = {"status": "denied", "mock_called": False}
+
         record = audit_record(outcome)
         if len(calls) != int(expected) or record["outcome"] != (
             "mock_completed" if expected else "denied"
