@@ -33,7 +33,7 @@ def run_demo():
             calls.append(True)
 
         kwargs = {}
-        if action == "write_feature_branch" and approval is True:
+        if agent == "technical" and action == "write_feature_branch" and approval is True:
             # Host-owned synthetic approval for this exact fixed proposal.
             ledger = ApprovalLedger()
             digest = "a" * 64
