@@ -33,3 +33,4 @@ jobs:
         run: |
           bash -n openclaw/scripts/preflight.sh
           bash -n openclaw/scripts/install-on-approved-host.sh
+          bash -n openclaw/scripts/check-live-host-readiness.sh
