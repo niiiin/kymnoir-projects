@@ -91,6 +91,15 @@ class PreflightTests(unittest.TestCase):
         branch_check.assert_called_once_with(checkout)
         self.assertEqual(results[-1], ("PASS", "feature branch"))
 
+    def test_host_inventory_script_contains_no_active_probes(self):
+        script = OPENCLAW_DIR / "scripts" / "check-live-host-readiness.sh"
+        body = script.read_text(encoding="utf-8")
+        self.assertNotIn("https://", body)
+        self.assertNotIn("curl ", body)
+        self.assertNotIn("openclaw gateway status", body)
+        self.assertIn("installed (not executed)", body)
+        self.assertIn("No network or service checks were performed", body)
+
 
 if __name__ == "__main__":
     unittest.main()
