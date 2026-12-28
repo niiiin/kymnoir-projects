@@ -17,8 +17,5 @@ for cmd in node npm docker git openclaw; do
     printf '%s: absent\n' "$cmd"
   fi
 done
-if command -v openclaw >/dev/null 2>&1; then
-  printf 'OpenClaw version: '; openclaw --version || true
-  printf 'Gateway status:\n'; openclaw gateway status || true
-fi
+# Installed OpenClaw is detected above but deliberately never executed here.
 printf '\nThis script made no changes. Do not share secrets or full environment dumps.\n'
