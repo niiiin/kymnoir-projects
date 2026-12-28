@@ -27,6 +27,8 @@ def check_environment(names: tuple[str, ...], environ=None) -> tuple[str, str]:
 
 def check_runtime_directory(path: str | Path) -> tuple[str, str]:
     candidate = Path(path).expanduser()
+    if candidate.is_symlink():
+        return ("FAIL", f"Runtime path must not be a symbolic link: {candidate}")
     if not candidate.exists():
         return ("WARN", f"Runtime directory does not exist: {candidate}")
     if not candidate.is_dir():
