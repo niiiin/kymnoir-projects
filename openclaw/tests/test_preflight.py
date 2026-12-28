@@ -101,6 +101,13 @@ class PreflightTests(unittest.TestCase):
         branch_check.assert_called_once_with(checkout)
         self.assertEqual(results[-1], ("PASS", "feature branch"))
 
+    def test_preflight_shell_does_not_execute_openclaw(self):
+        script = OPENCLAW_DIR / "scripts" / "preflight.sh"
+        body = script.read_text(encoding="utf-8")
+        self.assertNotIn("openclaw --version", body)
+        self.assertNotIn("openclaw gateway status", body)
+        self.assertIn("deliberately never executed", body)
+
     def test_host_inventory_script_contains_no_active_probes(self):
         script = OPENCLAW_DIR / "scripts" / "check-live-host-readiness.sh"
         body = script.read_text(encoding="utf-8")
