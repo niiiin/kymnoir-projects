@@ -34,6 +34,16 @@ class PreflightTests(unittest.TestCase):
             self.assertEqual(check_runtime_directory(directory)[0], "PASS")
             self.assertEqual(set(os.listdir(directory)), before)
 
+    def test_runtime_directory_symlink_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "target"
+            target.mkdir()
+            link = Path(directory) / "runtime-link"
+            link.symlink_to(target, target_is_directory=True)
+            status, message = check_runtime_directory(link)
+            self.assertEqual(status, "FAIL")
+            self.assertIn("symbolic link", message)
+
     def test_missing_runtime_directory_warns(self):
         status, _ = check_runtime_directory("/path/that/does/not/exist/kymcore")
         self.assertEqual(status, "WARN")
