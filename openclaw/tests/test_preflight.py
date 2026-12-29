@@ -8,11 +8,7 @@ from unittest.mock import patch
 
 OPENCLAW_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(OPENCLAW_DIR))
-import preflight
-from preflight import (
-    check_environment, check_runtime_directory, check_runtime_permissions,
-    check_git_branch, run_checks,
-)
+from preflight import check_environment, check_runtime_directory, check_runtime_permissions, check_git_branch, run_checks
 
 
 class PreflightTests(unittest.TestCase):
@@ -42,7 +38,32 @@ class PreflightTests(unittest.TestCase):
             link.symlink_to(target, target_is_directory=True)
             status, message = check_runtime_directory(link)
             self.assertEqual(status, "FAIL")
-            self.assertIn("symbolic link", message)
+            self.assertIn("symbolic-link component", message)
+
+    def test_parent_directory_symlink_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real-parent"
+            target.mkdir()
+            (target / "runtime").mkdir()
+            alias = root / "linked-parent"
+            alias.symlink_to(target, target_is_directory=True)
+            status, message = check_runtime_directory(alias / "runtime")
+            self.assertEqual(status, "FAIL")
+            self.assertIn("linked-parent", message)
+            self.assertIn("symbolic-link component", message)
+
+    def test_permissions_check_rejects_parent_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real"
+            target.mkdir()
+            (target / "runtime").mkdir()
+            alias = root / "alias"
+            alias.symlink_to(target, target_is_directory=True)
+            status, message = check_runtime_permissions(alias / "runtime")
+            self.assertEqual(status, "FAIL")
+            self.assertIn("symbolic-link component", message)
 
     def test_missing_runtime_directory_warns(self):
         status, _ = check_runtime_directory("/path/that/does/not/exist/kymcore")
