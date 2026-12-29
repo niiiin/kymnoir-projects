@@ -25,10 +25,29 @@ def check_environment(names: tuple[str, ...], environ=None) -> tuple[str, str]:
     return ("PASS", "Required variable names are present; values were not inspected or displayed")
 
 
+def _first_symlink_component(path: Path) -> Path | None:
+    """Return the first symlink in the lexical absolute path, without resolving it."""
+    candidate = path.expanduser()
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    current = Path(candidate.anchor)
+    for part in candidate.parts[1:]:
+        current = current / part
+        try:
+            if stat.S_ISLNK(current.lstat().st_mode):
+                return current
+        except FileNotFoundError:
+            return None
+        except OSError:
+            return None
+    return None
+
+
 def check_runtime_directory(path: str | Path) -> tuple[str, str]:
     candidate = Path(path).expanduser()
-    if candidate.is_symlink():
-        return ("FAIL", f"Runtime path must not be a symbolic link: {candidate}")
+    symlink = _first_symlink_component(candidate)
+    if symlink is not None:
+        return ("FAIL", f"Runtime path contains a symbolic-link component: {symlink}")
     if not candidate.exists():
         return ("WARN", f"Runtime directory does not exist: {candidate}")
     if not candidate.is_dir():
@@ -41,6 +60,9 @@ def check_runtime_directory(path: str | Path) -> tuple[str, str]:
 def check_runtime_permissions(path: str | Path) -> tuple[str, str]:
     """Check ownership and write exposure without changing filesystem state."""
     candidate = Path(path).expanduser()
+    symlink = _first_symlink_component(candidate)
+    if symlink is not None:
+        return ("FAIL", f"Runtime path contains a symbolic-link component: {symlink}")
     try:
         metadata = candidate.stat()
         mode = stat.S_IMODE(metadata.st_mode)
