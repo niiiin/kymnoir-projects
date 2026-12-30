@@ -42,6 +42,22 @@ class AgentBoundaryTests(unittest.TestCase):
         data = copy.deepcopy(BASE)
         data["credentials_in_repository"] = True
         self.assertTrue(module.validate(data))
+
+    def test_unhashable_permission_value_rejected_without_crash(self):
+        data = copy.deepcopy(BASE)
+        data["agents"][0]["allowed"].append({"unexpected": "object"})
+        self.assertTrue(module.validate(data))
+
+    def test_non_string_agent_id_rejected_without_crash(self):
+        data = copy.deepcopy(BASE)
+        data["agents"][0]["id"] = {"unexpected": "object"}
+        self.assertTrue(module.validate(data))
+
+    def test_non_string_approval_category_rejected(self):
+        data = copy.deepcopy(BASE)
+        data["approval_required"].append({"unexpected": "object"})
+        self.assertTrue(module.validate(data))
+
     def test_malformed_rejected(self):
         self.assertTrue(module.validate([]))
 
