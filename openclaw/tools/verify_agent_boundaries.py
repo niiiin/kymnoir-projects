@@ -20,7 +20,8 @@ def validate(data):
     if data.get("credentials_in_repository") is not False:
         errors.append("credentials_in_repository must be false")
     approvals = data.get("approval_required")
-    if not isinstance(approvals, list) or not REQUIRED_APPROVALS.issubset(set(str(x) for x in approvals)):
+    if (not isinstance(approvals, list) or not all(isinstance(x, str) for x in approvals)
+            or not REQUIRED_APPROVALS.issubset(set(approvals))):
         errors.append("mandatory approval categories missing")
     agents = data.get("agents")
     if not isinstance(agents, list):
@@ -32,6 +33,9 @@ def validate(data):
             errors.append("agent must be an object")
             continue
         ident = agent.get("id")
+        if not isinstance(ident, str) or not ident:
+            errors.append("agent id must be a non-empty string")
+            continue
         ids.append(ident)
         ws = agent.get("workspace")
         workspaces.append(ws)
@@ -39,8 +43,9 @@ def validate(data):
             errors.append(f"{ident}: dedicated workspace required")
         allowed = agent.get("allowed")
         denied = agent.get("denied")
-        if not isinstance(allowed, list) or not isinstance(denied, list):
-            errors.append(f"{ident}: allowed/denied must be arrays")
+        if (not isinstance(allowed, list) or not isinstance(denied, list)
+                or not all(isinstance(x, str) for x in allowed + denied)):
+            errors.append(f"{ident}: allowed/denied must be arrays of strings")
             continue
         if set(allowed) & set(denied):
             errors.append(f"{ident}: conflicting permissions")
