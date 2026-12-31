@@ -61,5 +61,15 @@ class AgentBoundaryTests(unittest.TestCase):
     def test_malformed_rejected(self):
         self.assertTrue(module.validate([]))
 
+    def test_workspace_parent_traversal_rejected(self):
+        data = copy.deepcopy(BASE)
+        data["agents"][0]["workspace"] = "workspaces/../sanglung"
+        self.assertTrue(module.validate(data))
+
+    def test_absolute_workspace_path_rejected(self):
+        data = copy.deepcopy(BASE)
+        data["agents"][0]["workspace"] = "/tmp/kymcore-external"
+        self.assertTrue(module.validate(data))
+
 if __name__ == "__main__":
     unittest.main()
