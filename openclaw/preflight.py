@@ -38,14 +38,17 @@ def _first_symlink_component(path: Path) -> Path | None:
                 return current
         except FileNotFoundError:
             return None
-        except OSError:
-            return None
+        except OSError as exc:
+            raise OSError(f"Cannot safely inspect runtime path component {current}: {exc}") from exc
     return None
 
 
 def check_runtime_directory(path: str | Path) -> tuple[str, str]:
     candidate = Path(path).expanduser()
-    symlink = _first_symlink_component(candidate)
+    try:
+        symlink = _first_symlink_component(candidate)
+    except OSError as exc:
+        return ("FAIL", f"Runtime path safety could not be verified: {exc}")
     if symlink is not None:
         return ("FAIL", f"Runtime path contains a symbolic-link component: {symlink}")
     if not candidate.exists():
@@ -60,10 +63,10 @@ def check_runtime_directory(path: str | Path) -> tuple[str, str]:
 def check_runtime_permissions(path: str | Path) -> tuple[str, str]:
     """Check ownership and write exposure without changing filesystem state."""
     candidate = Path(path).expanduser()
-    symlink = _first_symlink_component(candidate)
-    if symlink is not None:
-        return ("FAIL", f"Runtime path contains a symbolic-link component: {symlink}")
     try:
+        symlink = _first_symlink_component(candidate)
+        if symlink is not None:
+            return ("FAIL", f"Runtime path contains a symbolic-link component: {symlink}")
         metadata = candidate.stat()
         mode = stat.S_IMODE(metadata.st_mode)
         current_uid = os.geteuid()
