@@ -139,5 +139,20 @@ class PreflightTests(unittest.TestCase):
         self.assertIn("No network or service checks were performed", body)
 
 
+    def test_runtime_directory_fails_closed_when_symlink_check_is_denied(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("preflight.Path.lstat", side_effect=PermissionError("inspection denied")):
+                status, message = check_runtime_directory(directory)
+            self.assertEqual(status, "FAIL")
+            self.assertIn("could not be verified", message)
+
+    def test_runtime_permissions_fail_closed_when_symlink_check_is_denied(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("preflight.Path.lstat", side_effect=PermissionError("inspection denied")):
+                status, message = check_runtime_permissions(directory)
+            self.assertEqual(status, "FAIL")
+            self.assertIn("could not be verified", message)
+
+
 if __name__ == "__main__":
     unittest.main()
