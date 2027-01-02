@@ -146,6 +146,13 @@ class PreflightTests(unittest.TestCase):
             self.assertEqual(status, "FAIL")
             self.assertIn("could not be verified", message)
 
+    def test_runtime_permissions_fail_closed_when_stat_is_denied(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("preflight.Path.stat", side_effect=PermissionError("metadata denied")):
+                status, message = check_runtime_permissions(directory)
+            self.assertEqual(status, "FAIL")
+            self.assertIn("could not be verified", message)
+
     def test_runtime_permissions_fail_closed_when_symlink_check_is_denied(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch("preflight.Path.lstat", side_effect=PermissionError("inspection denied")):
