@@ -70,8 +70,10 @@ def check_runtime_permissions(path: str | Path) -> tuple[str, str]:
         metadata = candidate.stat()
         mode = stat.S_IMODE(metadata.st_mode)
         current_uid = os.geteuid()
-    except (OSError, AttributeError):
-        return ("WARN", "Runtime ownership and permissions could not be verified")
+    except OSError as exc:
+        return ("FAIL", f"Runtime ownership and permissions could not be verified: {exc}")
+    except AttributeError:
+        return ("WARN", "Runtime ownership and permissions are unsupported on this platform")
 
     if mode & 0o022:
         return ("FAIL", f"Runtime directory is group- or world-writable (mode {mode:04o})")
